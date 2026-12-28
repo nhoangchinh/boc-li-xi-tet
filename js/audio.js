@@ -11,6 +11,47 @@ window.LiXiAudio = (function () {
   let loopTimer = null;
   let stepIndex = 0;
   let nextStepTime = 0;
+  let silentAudioEl = null;
+  let unlockedBufferPlayed = false;
+  let stateChangeCb = null;
+
+  // WAV im lặng 0.1s chuẩn PCM để kích hoạt kênh media "playback" trên iOS cũ (bỏ qua công tắc gạt im lặng)
+  const SILENT_WAV_URI =
+    'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+  function notifyState() {
+    if (typeof stateChangeCb === 'function') stateChangeCb();
+  }
+
+  function enablePlaybackAudioSession() {
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (e) {}
+    try {
+      if (!silentAudioEl) {
+        silentAudioEl = new Audio(SILENT_WAV_URI);
+        silentAudioEl.loop = true;
+        silentAudioEl.playsInline = true;
+        silentAudioEl.setAttribute('playsinline', '');
+        silentAudioEl.setAttribute('webkit-playsinline', '');
+        silentAudioEl.volume = 0.01;
+      }
+      if (!muted && silentAudioEl.paused) {
+        const p = silentAudioEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  function pauseSilentSession() {
+    try {
+      if (silentAudioEl && !silentAudioEl.paused) {
+        silentAudioEl.pause();
+      }
+    } catch (e) {}
+  }
 
   // Tần số nốt nhạc ngũ cung Rê trưởng (D Major Pentatonic — tươi vui, đúng chất Xuân)
   const N = {
@@ -93,11 +134,49 @@ window.LiXiAudio = (function () {
 
       masterGain.connect(compressor);
       compressor.connect(ctx.destination);
+
+      ctx.addEventListener('statechange', () => {
+        if (ctx && ctx.state === 'running' && musicEnabled && !muted && musicPlaying) {
+          if (nextStepTime < ctx.currentTime - 0.08) {
+            nextStepTime = ctx.currentTime + 0.05;
+          }
+        }
+        notifyState();
+      });
     }
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      ctx.resume().then(notifyState).catch(() => {});
     }
     return ctx;
+  }
+
+  // Mở khóa phần cứng âm thanh trên iOS Safari / Android WebView (phải gọi trực tiếp trong touchstart/touchend/click)
+  function unlockSync() {
+    enablePlaybackAudioSession();
+    const c = ensureContext();
+    if (!c) return null;
+    if (!unlockedBufferPlayed) {
+      try {
+        const buf = c.createBuffer(1, 1, 22050);
+        const src = c.createBufferSource();
+        src.buffer = buf;
+        src.connect(c.destination);
+        src.start(0);
+        unlockedBufferPlayed = true;
+      } catch (e) {}
+    }
+    if (c.state === 'suspended' || c.state === 'interrupted') {
+      c.resume().then(notifyState).catch(() => {});
+    }
+    return c;
+  }
+
+  function isAudioRunning() {
+    return Boolean(ctx && ctx.state === 'running');
+  }
+
+  function onStateChange(cb) {
+    stateChangeCb = cb;
   }
 
   function applyMasterGain() {
@@ -278,7 +357,11 @@ window.LiXiAudio = (function () {
   const STEP_SEC = 0.24; // ~125 BPM móc đơn
 
   function scheduleMusicAhead() {
-    if (!musicPlaying || !ctx) return;
+    if (!musicPlaying || !ctx || ctx.state !== 'running') return;
+    // Tránh dồn 40 nốt cùng lúc khi điện thoại vừa quay lại từ nền/chuyển tab
+    if (nextStepTime < ctx.currentTime - 0.1) {
+      nextStepTime = ctx.currentTime + 0.05;
+    }
     const lookAhead = 0.35;
     while (nextStepTime < ctx.currentTime + lookAhead) {
       const idx = stepIndex % LEAD_MELODY.length;
@@ -322,15 +405,19 @@ window.LiXiAudio = (function () {
 
   function startMusic() {
     musicEnabled = true;
-    const c = ensureContext();
+    const c = unlockSync();
     if (!c) return false;
     applyMasterGain();
-    if (musicPlaying) return true;
+    if (musicPlaying) {
+      notifyState();
+      return true;
+    }
     musicPlaying = true;
     nextStepTime = c.currentTime + 0.06;
     scheduleMusicAhead();
     if (loopTimer) clearInterval(loopTimer);
     loopTimer = setInterval(scheduleMusicAhead, 110);
+    notifyState();
     return true;
   }
 
@@ -340,12 +427,14 @@ window.LiXiAudio = (function () {
       clearInterval(loopTimer);
       loopTimer = null;
     }
+    notifyState();
   }
 
   function toggleMusic() {
-    if (musicPlaying) {
+    if (musicPlaying && isAudioRunning()) {
       musicEnabled = false;
       stopMusic();
+      pauseSilentSession();
       return false;
     }
     if (muted) {
@@ -358,7 +447,10 @@ window.LiXiAudio = (function () {
 
   function setMusicEnabledFlag(val) {
     musicEnabled = Boolean(val);
-    if (!musicEnabled) stopMusic();
+    if (!musicEnabled) {
+      stopMusic();
+      pauseSilentSession();
+    }
   }
 
   function isMusicPlaying() {
@@ -371,11 +463,14 @@ window.LiXiAudio = (function () {
 
   // Mở khóa AudioContext ở thao tác chạm đầu tiên & tự phát nhạc xuân nhẹ nhàng nếu chưa tắt
   function unlockAndMaybeStartMusic() {
-    const c = ensureContext();
+    if (muted) return;
+    const c = unlockSync();
     if (!c) return;
     applyMasterGain();
     if (musicEnabled && !muted && !musicPlaying) {
       startMusic();
+    } else if (musicPlaying && nextStepTime < c.currentTime - 0.1) {
+      nextStepTime = c.currentTime + 0.05;
     }
   }
 
@@ -384,7 +479,23 @@ window.LiXiAudio = (function () {
     applyMasterGain();
     if (muted) {
       stopMusic();
+      pauseSilentSession();
     }
+  }
+
+  // Tự nối lại âm thanh khi người dùng chuyển ứng dụng rồi quay lại trên điện thoại
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx) return;
+      if (document.visibilityState === 'visible' && !muted) {
+        if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+          ctx.resume().catch(() => {});
+        }
+        if (musicPlaying) {
+          nextStepTime = ctx.currentTime + 0.06;
+        }
+      }
+    });
   }
 
   function isMuted() {
@@ -480,6 +591,9 @@ window.LiXiAudio = (function () {
     setMusicEnabledFlag,
     isMusicPlaying,
     isMusicEnabled,
+    isAudioRunning,
+    onStateChange,
+    unlockSync,
     unlockAndMaybeStartMusic,
     playTick,
     playShuffle,

@@ -1,4 +1,4 @@
-/* Cánh hoa mai/hoa đào rơi nhẹ + Pháo giấy vàng kim khi mở lì xì + Xuất ảnh Phiếu Lộc Xuân PNG */
+/* Cánh hoa mai/hoa đào rơi nền + Pháo giấy 3D, đồng xu vàng, ngôi sao lấp lánh, pháo hoa + Xuất ảnh PNG 1080×1350 */
 window.LiXiEffects = (function () {
   const prefersReduced = () =>
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -8,7 +8,7 @@ window.LiXiEffects = (function () {
   let burstCanvas = null;
   let burstCtx = null;
   let petals = [];
-  let confetti = [];
+  let particles = [];
   let animAmbientId = null;
   let animBurstId = null;
 
@@ -39,7 +39,7 @@ window.LiXiEffects = (function () {
       vrot: (Math.random() - 0.5) * 0.025,
       swayPhase: Math.random() * Math.PI * 2,
       swaySpeed: 0.012 + Math.random() * 0.016,
-      alpha: 0.38 + Math.random() * 0.38,
+      alpha: 0.42 + Math.random() * 0.38,
       color: isMai ? '#ECC042' : '#EFA6B6',
       coreColor: isMai ? '#C88D16' : '#D96F89',
     };
@@ -67,7 +67,7 @@ window.LiXiEffects = (function () {
     ambientCtx = ambientCanvas.getContext('2d');
     resizeCanvas(ambientCanvas);
 
-    const count = window.innerWidth < 640 ? 14 : 24;
+    const count = window.innerWidth < 640 ? 16 : 26;
     petals = Array.from({ length: count }, () => createPetal(true));
 
     function loop() {
@@ -97,65 +97,86 @@ window.LiXiEffects = (function () {
     resizeCanvas(burstCanvas);
   }
 
-  function launchConfetti(intensity = 'normal') {
-    if (!burstCanvas || !burstCtx || prefersReduced()) return;
-    resizeCanvas(burstCanvas);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const originX = w / 2;
-    const originY = h * 0.44;
-    const count = intensity === 'jackpot' ? 140 : intensity === 'medium' ? 85 : 52;
-    const palette = ['#F4D57B', '#D4A537', '#C9252B', '#9B1419', '#F2A8B8', '#FFF2CC'];
-
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = (intensity === 'jackpot' ? 4.5 : 3.2) + Math.random() * (intensity === 'jackpot' ? 9.5 : 6.5);
-      confetti.push({
-        x: originX,
-        y: originY,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - (2.8 + Math.random() * 2.5),
-        w: 6 + Math.random() * 6,
-        h: 4 + Math.random() * 4,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.24,
-        gravity: 0.16 + Math.random() * 0.08,
-        drag: 0.985,
-        life: 1,
-        decay: 0.008 + Math.random() * 0.008,
-        color: palette[Math.floor(Math.random() * palette.length)],
-        shape: Math.random() < 0.28 ? 'circle' : 'rect',
-      });
-    }
-
-    if (animBurstId) return;
+  function ensureBurstLoop() {
+    if (animBurstId || !burstCtx) return;
     function step() {
       const cw = window.innerWidth;
       const ch = window.innerHeight;
       burstCtx.clearRect(0, 0, cw, ch);
-      confetti = confetti.filter((c) => c.life > 0.02);
-      for (const c of confetti) {
-        c.vx *= c.drag;
-        c.vy = c.vy * c.drag + c.gravity;
-        c.x += c.vx;
-        c.y += c.vy;
-        c.rot += c.vrot;
-        c.life -= c.decay;
+      particles = particles.filter((p) => p.life > 0.02);
+
+      for (const p of particles) {
+        p.vx *= p.drag;
+        p.vy = p.vy * p.drag + p.gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        p.flipPhase += p.flipSpeed;
+        p.life -= p.decay;
+
         burstCtx.save();
-        burstCtx.translate(c.x, c.y);
-        burstCtx.rotate(c.rot);
-        burstCtx.globalAlpha = Math.max(0, Math.min(1, c.life));
-        burstCtx.fillStyle = c.color;
-        if (c.shape === 'circle') {
+        burstCtx.translate(p.x, p.y);
+        burstCtx.rotate(p.rot);
+        const alpha = Math.max(0, Math.min(1, p.life));
+        burstCtx.globalAlpha = alpha;
+
+        if (p.shape === 'star') {
+          // Ngôi sao 4 cánh lấp lánh
+          burstCtx.fillStyle = p.color;
+          const s = p.size;
           burstCtx.beginPath();
-          burstCtx.arc(0, 0, c.w * 0.42, 0, Math.PI * 2);
+          burstCtx.moveTo(0, -s);
+          burstCtx.quadraticCurveTo(s * 0.22, -s * 0.22, s, 0);
+          burstCtx.quadraticCurveTo(s * 0.22, s * 0.22, 0, s);
+          burstCtx.quadraticCurveTo(-s * 0.22, s * 0.22, -s, 0);
+          burstCtx.quadraticCurveTo(-s * 0.22, -s * 0.22, 0, -s);
+          burstCtx.fill();
+        } else if (p.shape === 'coin') {
+          // Đồng xu vàng lấp lánh xoay 3D
+          const scaleX = Math.max(0.18, Math.abs(Math.cos(p.flipPhase)));
+          burstCtx.scale(scaleX, 1);
+          burstCtx.fillStyle = '#F3CF65';
+          burstCtx.strokeStyle = '#A87414';
+          burstCtx.lineWidth = 1.4;
+          burstCtx.beginPath();
+          burstCtx.arc(0, 0, p.size * 0.72, 0, Math.PI * 2);
+          burstCtx.fill();
+          burstCtx.stroke();
+          burstCtx.fillStyle = '#8F1117';
+          burstCtx.fillRect(-p.size * 0.22, -p.size * 0.22, p.size * 0.44, p.size * 0.44);
+        } else if (p.shape === 'spark') {
+          // Tia pháo hoa dài mảnh
+          burstCtx.strokeStyle = p.color;
+          burstCtx.lineWidth = p.size;
+          burstCtx.lineCap = 'round';
+          burstCtx.beginPath();
+          burstCtx.moveTo(0, 0);
+          burstCtx.lineTo(-p.vx * 2.1, -p.vy * 2.1);
+          burstCtx.stroke();
+        } else if (p.shape === 'flower') {
+          // Bông hoa 5 cánh nhỏ
+          burstCtx.fillStyle = p.color;
+          for (let k = 0; k < 5; k++) {
+            const ang = (k * Math.PI * 2) / 5;
+            burstCtx.beginPath();
+            burstCtx.arc(Math.cos(ang) * p.size * 0.42, Math.sin(ang) * p.size * 0.42, p.size * 0.34, 0, Math.PI * 2);
+            burstCtx.fill();
+          }
+          burstCtx.fillStyle = '#FFF5D0';
+          burstCtx.beginPath();
+          burstCtx.arc(0, 0, p.size * 0.22, 0, Math.PI * 2);
           burstCtx.fill();
         } else {
-          burstCtx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+          // Pháo giấy ribbon lật mặt
+          const scaleY = Math.max(0.25, Math.abs(Math.cos(p.flipPhase)));
+          burstCtx.scale(1, scaleY);
+          burstCtx.fillStyle = p.color;
+          burstCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
         }
         burstCtx.restore();
       }
-      if (confetti.length > 0) {
+
+      if (particles.length > 0) {
         animBurstId = requestAnimationFrame(step);
       } else {
         burstCtx.clearRect(0, 0, cw, ch);
@@ -163,6 +184,107 @@ window.LiXiEffects = (function () {
       }
     }
     step();
+  }
+
+  function spawnFireworkRing(originX, originY, count, palette, speedBase = 6) {
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+      const speed = speedBase * (0.6 + Math.random() * 0.72);
+      const roll = Math.random();
+      const shape = roll < 0.48 ? 'spark' : roll < 0.78 ? 'star' : 'ribbon';
+      particles.push({
+        x: originX,
+        y: originY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 0.8,
+        size: shape === 'spark' ? 2.4 + Math.random() * 1.4 : 5 + Math.random() * 5,
+        w: 8 + Math.random() * 5,
+        h: 4.5 + Math.random() * 3.5,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.24,
+        flipPhase: Math.random() * Math.PI * 2,
+        flipSpeed: 0.1 + Math.random() * 0.14,
+        gravity: shape === 'spark' ? 0.08 : 0.14,
+        drag: 0.96,
+        life: 1,
+        decay: 0.012 + Math.random() * 0.01,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        shape,
+      });
+    }
+    ensureBurstLoop();
+  }
+
+  // Vụ nổ tia vàng nhỏ ngay khi niêm sáp nứt vỡ
+  function launchSealBurst() {
+    if (!burstCanvas || !burstCtx || prefersReduced()) return;
+    resizeCanvas(burstCanvas);
+    spawnFireworkRing(
+      window.innerWidth / 2,
+      window.innerHeight * 0.47,
+      26,
+      ['#FFE999', '#F5D061', '#FFF6D8', '#D4A537'],
+      5.2
+    );
+  }
+
+  // Pháo giấy + đồng xu + hoa mai/đào + pháo hoa theo cấp bậc lộc
+  function launchConfetti(intensity = 'normal') {
+    if (!burstCanvas || !burstCtx || prefersReduced()) return;
+    resizeCanvas(burstCanvas);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const originX = w / 2;
+    const originY = h * 0.44;
+    const count = intensity === 'jackpot' ? 150 : intensity === 'medium' ? 105 : 70;
+    const palette = ['#FFE588', '#F2C144', '#D4A537', '#C9252B', '#E98FA6', '#FFF5D6', '#F4D478'];
+
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (intensity === 'jackpot' ? 5.2 : 3.8) + Math.random() * (intensity === 'jackpot' ? 10.5 : 7.5);
+      const r = Math.random();
+      let shape = 'ribbon';
+      if (r < 0.20) shape = 'coin';
+      else if (r < 0.38) shape = 'star';
+      else if (r < 0.50) shape = 'flower';
+
+      particles.push({
+        x: originX,
+        y: originY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (3.4 + Math.random() * 2.8),
+        size: 6 + Math.random() * 6,
+        w: 8 + Math.random() * 6,
+        h: 4.5 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.26,
+        flipPhase: Math.random() * Math.PI * 2,
+        flipSpeed: 0.1 + Math.random() * 0.14,
+        gravity: shape === 'coin' ? 0.22 : 0.15 + Math.random() * 0.06,
+        drag: 0.982,
+        life: 1,
+        decay: 0.0068 + Math.random() * 0.0065,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        shape,
+      });
+    }
+
+    ensureBurstLoop();
+
+    // Pháo hoa bung thêm hai bên cho lộc vừa & ĐẠI LỘC
+    if (intensity === 'medium' || intensity === 'jackpot') {
+      setTimeout(() => {
+        spawnFireworkRing(w * 0.24, h * 0.30, 38, ['#FFE588', '#F2A2B4', '#FFF5D6', '#F4C542'], 6.2);
+      }, 260);
+      setTimeout(() => {
+        spawnFireworkRing(w * 0.76, h * 0.32, 38, ['#FFE588', '#F06A6E', '#FFF5D6', '#D4A537'], 6.2);
+      }, 520);
+    }
+    if (intensity === 'jackpot') {
+      setTimeout(() => {
+        spawnFireworkRing(w * 0.50, h * 0.22, 54, ['#FFF2B2', '#F4C542', '#FFDF85', '#FFFFFF'], 7.6);
+      }, 860);
+    }
   }
 
   function handleResize() {
@@ -204,7 +326,6 @@ window.LiXiEffects = (function () {
       } catch (e) {}
     }
 
-    // Nền sơn mài đỏ thẫm gradient
     const bgGrad = ctx.createRadialGradient(W / 2, 340, 80, W / 2, H / 2, 920);
     bgGrad.addColorStop(0, '#B51D24');
     bgGrad.addColorStop(0.55, '#8A1116');
@@ -212,7 +333,6 @@ window.LiXiEffects = (function () {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Họa tiết vòng sáng mảnh đồng tâm
     ctx.save();
     ctx.strokeStyle = 'rgba(245, 220, 134, 0.10)';
     ctx.lineWidth = 2;
@@ -223,7 +343,6 @@ window.LiXiEffects = (function () {
     }
     ctx.restore();
 
-    // Viền ép kim kép
     ctx.strokeStyle = '#E8C563';
     ctx.lineWidth = 6;
     ctx.strokeRect(48, 48, W - 96, H - 96);
@@ -231,7 +350,6 @@ window.LiXiEffects = (function () {
     ctx.lineWidth = 2;
     ctx.strokeRect(66, 66, W - 132, H - 132);
 
-    // Tiêu đề phía trên
     ctx.textAlign = 'center';
     ctx.fillStyle = '#F7DF8D';
     ctx.font = '600 28px "Be Vietnam Pro", sans-serif';
@@ -244,7 +362,6 @@ window.LiXiEffects = (function () {
       ctx.fillText(ln, W / 2, 212 + idx * 54);
     });
 
-    // Huy hiệu Đinh Mùi ở giữa trên (tự chuyển về ấn vàng vector nếu mở qua file://)
     let imgDrawn = false;
     if (allowImg && medallionImgSrc) {
       try {
@@ -260,7 +377,6 @@ window.LiXiEffects = (function () {
         ctx.arc(W / 2, 398, 114, 0, Math.PI * 2);
         ctx.closePath();
         ctx.clip();
-        // Cắt vừa khít vòng tròn ép kim trong ảnh gốc (1.29x)
         const s = 1.29;
         const size = 228 * s;
         ctx.drawImage(img, W / 2 - size / 2, 398 - size / 2, size, size);
@@ -289,14 +405,12 @@ window.LiXiEffects = (function () {
       ctx.fillText('LỘC', W / 2, 412);
     }
 
-    // Thẻ giấy dó chứa số tiền lộc
     const noteStyle = window.LiXiData.getNoteStyle(entry.amount, entry.isSpecial);
     const cardX = 110;
     const cardY = 568;
     const cardW = W - 220;
     const cardH = 330;
 
-    // Đổ bóng nhẹ cho thẻ giấy
     ctx.save();
     ctx.shadowColor = 'rgba(20, 4, 4, 0.42)';
     ctx.shadowBlur = 32;
@@ -317,7 +431,6 @@ window.LiXiEffects = (function () {
     ctx.font = '700 24px "Be Vietnam Pro", sans-serif';
     ctx.fillText(`CHÚC MỪNG ${entry.playerName.toUpperCase()}`, W / 2, cardY + 86);
 
-    // Dòng số tiền hoặc quà tặng
     const displayText = entry.amount > 0 ? window.LiXiData.formatVND(entry.amount) : entry.label;
     ctx.fillStyle = noteStyle.ink;
     ctx.font = displayText.length > 14
@@ -336,7 +449,6 @@ window.LiXiEffects = (function () {
     ctx.font = '600 23px "Be Vietnam Pro", sans-serif';
     ctx.fillText(`${entry.phrase} · Bao #${String(entry.slotNumber).padStart(2, '0')}`, W / 2, cardY + 276);
 
-    // Lời chúc
     ctx.fillStyle = '#FFF2D6';
     ctx.font = 'italic 34px "Playfair Display", Georgia, serif';
     const wishLines = wrapText(ctx, `“${entry.wish}”`, W - 210);
@@ -345,7 +457,6 @@ window.LiXiEffects = (function () {
       ctx.fillText(ln, W / 2, wishStartY + idx * 50);
     });
 
-    // Chữ ký nhỏ phía dưới
     ctx.fillStyle = 'rgba(245, 220, 134, 0.78)';
     ctx.font = '500 22px "Be Vietnam Pro", sans-serif';
     ctx.fillText(`Mở lộc lúc ${entry.timeText} · Chúc Mừng Năm Mới Đinh Mùi 2027`, W / 2, H - 102);
@@ -385,6 +496,7 @@ window.LiXiEffects = (function () {
   return {
     initAmbient,
     initBurst,
+    launchSealBurst,
     launchConfetti,
     downloadFortuneCard,
   };

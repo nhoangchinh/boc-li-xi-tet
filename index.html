@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bốc Lì Xì Khai Xuân — Tết Đinh Mùi 2027</title>
+  <meta name="description" content="Ứng dụng web bốc bao lì xì dịp Tết Đinh Mùi 2027 với hiệu ứng mở bao 3D, lời chúc ý nghĩa, tùy chỉnh ngân sách và xuất ảnh khoe lộc.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Họa tiết hoa mai / hoa đào ở hai góc trên, hòa quyện nền giấy dó -->
+  <div class="blossom-backdrop" aria-hidden="true">
+    <img src="assets/tet-blossoms.jpg" alt="" class="blossom-img">
+  </div>
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- Canvas cánh hoa rơi nền & pháo giấy ăn mừng -->
+  <canvas id="ambient-canvas" class="fx-canvas fx-ambient" aria-hidden="true"></canvas>
+  <canvas id="burst-canvas" class="fx-canvas fx-burst" aria-hidden="true"></canvas>
+
+  <div class="page-shell">
+    <!-- Thanh trên cùng tinh gọn -->
+    <header class="topbar">
+      <div class="countdown-pill" id="countdown-pill" aria-live="polite">
+        <span class="pill-dot" aria-hidden="true"></span>
+        <span id="countdown-text">Xuân Đinh Mùi · 2027</span>
+      </div>
+
+      <nav class="topbar-actions" aria-label="Điều khiển nhanh">
+        <button type="button" class="icon-btn" id="btn-sound" aria-label="Tắt âm thanh" aria-pressed="false" title="Bật/tắt âm thanh">
+          <svg class="icon-svg icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg class="icon-svg icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button type="button" class="text-btn" id="btn-open-history" title="Xem Sổ Lộc">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <span>Sổ lộc</span>
+          <span class="badge-count" id="history-badge">0</span>
+        </button>
+
+        <button type="button" class="text-btn text-btn-primary" id="btn-open-settings" title="Tùy chỉnh mệnh giá & ngân sách">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="21" x2="4" y2="14"></line>
+            <line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line>
+            <line x1="20" y1="12" x2="20" y2="3"></line>
+            <line x1="1" y1="14" x2="7" y2="14"></line>
+            <line x1="9" y1="8" x2="15" y2="8"></line>
+            <line x1="17" y1="16" x2="23" y2="16"></line>
+          </svg>
+          <span>Tùy chỉnh</span>
+        </button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- Phần mở đầu sang trọng -->
+      <section class="hero" aria-labelledby="event-title">
+        <div class="hero-medallion" aria-hidden="true">
+          <div class="medallion-frame">
+            <img src="assets/dinh-mui-medallion.jpg" alt="" class="medallion-img">
+          </div>
+        </div>
+
+        <p class="hero-kicker">Mừng Xuân Đinh Mùi · 2027</p>
+        <h1 class="hero-title" id="event-title">Bốc Lì Xì Khai Xuân</h1>
+        <p class="hero-subtitle">
+          Chọn một bao lì xì đỏ thắm trên bàn để mở lấy lộc may mắn và lời chúc bình an đầu năm mới.
+        </p>
+      </section>
+
+      <!-- Thanh nhập tên người bốc & thao tác chính -->
+      <section class="control-bar" aria-label="Điều khiển bốc lì xì">
+        <div class="name-field">
+          <label for="player-name" class="field-label">Tên người bốc (tuỳ chọn)</label>
+          <input
+            type="text"
+            id="player-name"
+            maxlength="40"
+            placeholder="VD: Bé Bông, Anh Minh, Cô Lan..."
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="action-group">
+          <button type="button" class="btn btn-gold" id="btn-random-pick">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"></path>
+            </svg>
+            <span>Bốc ngẫu nhiên</span>
+          </button>
+
+          <button type="button" class="btn btn-outline" id="btn-shuffle">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="16 3 21 3 21 8"></polyline>
+              <line x1="4" y1="20" x2="21" y2="3"></line>
+              <polyline points="21 16 21 21 16 21"></polyline>
+              <line x1="15" y1="15" x2="21" y2="21"></line>
+              <line x1="4" y1="4" x2="9" y2="9"></line>
+            </svg>
+            <span>Xào bao</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Trạng thái bàn lì xì & các mệnh giá còn lại -->
+      <section class="status-strip" aria-live="polite">
+        <div class="status-meta">
+          <span class="status-mode" id="mode-indicator">Chia sẵn trong bao</span>
+          <span class="status-divider" aria-hidden="true">·</span>
+          <span class="status-remaining" id="remaining-indicator">Còn 12 / 12 bao</span>
+        </div>
+        <div class="pool-chips" id="pool-chips" aria-label="Các mệnh giá còn lại"></div>
+      </section>
+
+      <!-- Bàn bày các bao lì xì -->
+      <section class="table-section" aria-label="Bàn bao lì xì">
+        <div class="envelope-grid" id="envelope-grid" role="list"></div>
+
+        <!-- Thông báo khi bốc hết sạch bao -->
+        <div class="all-opened-banner" id="all-opened-banner" hidden>
+          <p class="all-opened-title">Đã khai mở toàn bộ bao lì xì!</p>
+          <p class="all-opened-desc">Bạn vẫn có thể nhấn vào từng bao để xem lại và tải ảnh khoe lộc, hoặc bắt đầu một bộ bao mới.</p>
+          <button type="button" class="btn btn-crimson" id="btn-replay-banner">Chia bộ bao mới</button>
+        </div>
+      </section>
+
+      <!-- Sổ lộc / Lịch sử bốc lì xì -->
+      <section class="history-section" id="history-section" aria-labelledby="history-heading">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title" id="history-heading">Sổ Lộc Đầu Xuân</h2>
+            <p class="section-desc">Lưu tự động trên trình duyệt — tải lại trang không bị mất kết quả.</p>
+          </div>
+
+          <div class="history-actions">
+            <button type="button" class="btn btn-sm btn-outline" id="btn-copy-summary">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Sao chép tổng kết</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-export-csv">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Tải CSV</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-danger-ghost" id="btn-reset-round">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="1 4 1 10 7 10"></polyline>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+              </svg>
+              <span>Chơi lại</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Lượt đã bốc</span>
+            <strong class="stat-value" id="stat-drawn">0 / 12</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Tổng đã phát</span>
+            <strong class="stat-value" id="stat-paid">0 đ</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Ngân sách còn lại</span>
+            <strong class="stat-value" id="stat-left">0 đ</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Lộc cao nhất</span>
+            <strong class="stat-value stat-value-accent" id="stat-top">—</strong>
+          </div>
+        </div>
+
+        <div class="history-table-wrap" id="history-table-wrap">
+          <div class="empty-history" id="empty-history">
+            Chưa có lượt bốc nào. Nhấn chọn một bao lì xì phía trên để mở hàng khai xuân nhé!
+          </div>
+          <table class="history-table" id="history-table" hidden>
+            <thead>
+              <tr>
+                <th scope="col">Bao</th>
+                <th scope="col">Người bốc</th>
+                <th scope="col">Lộc nhận được</th>
+                <th scope="col">Lời chúc</th>
+                <th scope="col">Giờ bốc</th>
+                <th scope="col"><span class="sr-only">Xem lại</span></th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Kính chúc quý gia đình &amp; bạn bè một năm mới <strong>Đinh Mùi 2027</strong> An Khang · Thịnh Vượng · Vạn Sự Như Ý.</p>
+      <p class="footer-note">Ứng dụng chạy hoàn toàn cục bộ trên trình duyệt — mọi kết quả lưu trực tiếp trên thiết bị của bạn.</p>
+    </footer>
+  </div>
+
+  <!-- Modal mở bao lì xì 3D -->
+  <dialog id="reveal-dialog" class="modal reveal-modal" aria-labelledby="reveal-heading">
+    <div class="reveal-card">
+      <button type="button" class="modal-close" id="btn-close-reveal" aria-label="Đóng cửa sổ kết quả">
+        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="reveal-glow" id="reveal-glow" aria-hidden="true"></div>
+
+      <p class="reveal-kicker" id="reveal-kicker">Khai Mở Lộc Xuân</p>
+      <h2 class="reveal-heading" id="reveal-heading">Chúc mừng bạn!</h2>
+
+      <!-- Sân khấu 3D bao lì xì mở nắp & tờ lộc trượt lên -->
+      <div class="stage-wrap" id="reveal-stage" aria-live="assertive">
+        <div class="big-envelope" id="big-envelope">
+          <div class="env-back"></div>
+
+          <!-- Tờ lộc xuân trượt lên -->
+          <div class="fortune-note" id="fortune-note">
+            <div class="note-inner">
+              <span class="note-badge" id="note-badge">KHAI XUÂN</span>
+              <div class="note-amount" id="note-amount">100.000 đ</div>
+              <div class="note-sub" id="note-sub">THỊNH VƯỢNG · BAO #01</div>
+            </div>
+          </div>
+
+          <div class="env-front">
+            <div class="env-front-seal">
+              <img src="assets/dinh-mui-medallion.jpg" alt="" class="seal-mini-img">
+            </div>
+            <span class="env-front-phrase" id="env-front-phrase">PHÁT TÀI</span>
+          </div>
+
+          <div class="env-flap"></div>
+        </div>
+      </div>
+
+      <blockquote class="reveal-wish" id="reveal-wish"></blockquote>
+      <p class="reveal-meta" id="reveal-meta"></p>
+
+      <div class="reveal-actions">
+        <button type="button" class="btn btn-gold" id="btn-download-card">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <span>Tải ảnh khoe lộc</span>
+        </button>
+
+        <button type="button" class="btn btn-cream" id="btn-reveal-continue">
+          Bốc tiếp bao khác
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal tùy chỉnh ngân sách & mệnh giá cho chủ nhà -->
+  <dialog id="settings-dialog" class="modal settings-modal" aria-labelledby="settings-heading">
+    <form class="settings-panel" id="settings-form" method="dialog">
+      <div class="settings-header">
+        <div>
+          <h2 class="settings-title" id="settings-heading">Tùy Chỉnh Bộ Lì Xì</h2>
+          <p class="settings-subtitle">Cài đặt tên sự kiện, chọn gói mẫu hoặc tự tạo mệnh giá &amp; quà tặng.</p>
+        </div>
+        <button type="button" class="modal-close modal-close-dark" id="btn-close-settings" aria-label="Đóng tùy chỉnh">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="settings-body">
+        <div class="form-row">
+          <label for="cfg-title" class="form-label">Tên sự kiện / gia đình</label>
+          <input type="text" id="cfg-title" maxlength="60" placeholder="VD: Lì Xì Nhà Họ Nguyễn · 2027">
+        </div>
+
+        <div class="form-row">
+          <span class="form-label">Gói gợi ý nhanh</span>
+          <div class="preset-grid" id="preset-grid"></div>
+        </div>
+
+        <div class="form-row">
+          <span class="form-label">Chế độ rút bao</span>
+          <div class="mode-toggle" role="radiogroup" aria-label="Chế độ rút bao">
+            <label class="mode-option">
+              <input type="radio" name="cfg-mode" value="pool" checked>
+              <span class="mode-card">
+                <strong>Chia sẵn trong bao</strong>
+                <small>Không hoàn lại · Đảm bảo đúng 100% ngân sách</small>
+              </span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="cfg-mode" value="weighted">
+              <span class="mode-card">
+                <strong>Quay theo tỉ lệ</strong>
+                <small>Có hoàn lại · Rút vô hạn theo trọng số</small>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-row form-inline-check">
+          <label class="checkbox-label">
+            <input type="checkbox" id="cfg-show-pool" checked>
+            <span>Hiển thị các mệnh giá còn lại trên bàn để mọi người hóng giải lớn</span>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <div class="items-header">
+            <span class="form-label">Danh sách mệnh giá &amp; quà tặng</span>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-add-item">
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span>Thêm dòng</span>
+            </button>
+          </div>
+          <p class="form-helper">Nhập số tiền bằng VNĐ (nhập <strong>0</strong> nếu là quà tặng vui như trà sữa, chuyến đi...). Tối đa 30 bao trên một bàn chia sẵn.</p>
+
+          <div class="items-list" id="cfg-items-list"></div>
+          <p class="form-error" id="cfg-error" role="alert" hidden></p>
+        </div>
+      </div>
+
+      <div class="settings-footer">
+        <div class="settings-summary">
+          <span id="cfg-summary-count">12 bao</span>
+          <span aria-hidden="true">·</span>
+          <strong id="cfg-summary-budget">650.000 đ</strong>
+        </div>
+        <div class="settings-footer-btns">
+          <button type="button" class="btn btn-outline" id="btn-cancel-settings">Hủy</button>
+          <button type="submit" class="btn btn-crimson" id="btn-save-settings">Lưu &amp; chia bao mới</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal xác nhận chơi lại -->
+  <dialog id="confirm-dialog" class="modal confirm-modal" aria-labelledby="confirm-title">
+    <div class="confirm-card">
+      <h2 class="confirm-title" id="confirm-title">Chia bộ bao mới?</h2>
+      <p class="confirm-desc" id="confirm-desc">Lịch sử bốc của lượt hiện tại sẽ được xóa để bắt đầu lại từ đầu. Bạn có muốn sao chép tổng kết trước khi xóa không?</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-outline" id="btn-confirm-cancel">Giữ lại</button>
+        <button type="button" class="btn btn-crimson" id="btn-confirm-ok">Đồng ý chia mới</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast thông báo gọn nhẹ -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="js/data.js" defer></script>
+  <script src="js/audio.js" defer></script>
+  <script src="js/effects.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

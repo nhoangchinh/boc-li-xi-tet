@@ -30,7 +30,14 @@
       </div>
 
       <nav class="topbar-actions" aria-label="Điều khiển nhanh">
-        <button type="button" class="icon-btn" id="btn-sound" aria-label="Tắt âm thanh" aria-pressed="false" title="Bật/tắt âm thanh">
+        <button type="button" class="text-btn music-btn" id="btn-music" aria-label="Bật nhạc xuân" aria-pressed="false" title="Bật/tắt nhạc xuân Tết">
+          <span class="eq-bars" aria-hidden="true">
+            <i></i><i></i><i></i>
+          </span>
+          <span class="music-label" id="music-label">Nhạc xuân</span>
+        </button>
+
+        <button type="button" class="icon-btn" id="btn-sound" aria-label="Tắt âm thanh" aria-pressed="false" title="Bật/tắt toàn bộ âm thanh">
           <svg class="icon-svg icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
@@ -231,7 +238,9 @@
         </svg>
       </button>
 
+      <div class="reveal-rays" aria-hidden="true"></div>
       <div class="reveal-glow" id="reveal-glow" aria-hidden="true"></div>
+      <div class="reveal-flash" aria-hidden="true"></div>
 
       <p class="reveal-kicker" id="reveal-kicker">Khai Mở Lộc Xuân</p>
       <h2 class="reveal-heading" id="reveal-heading">Chúc mừng bạn!</h2>
@@ -243,6 +252,7 @@
 
           <!-- Tờ lộc xuân trượt lên -->
           <div class="fortune-note" id="fortune-note">
+            <div class="note-sheen" aria-hidden="true"></div>
             <div class="note-inner">
               <span class="note-badge" id="note-badge">KHAI XUÂN</span>
               <div class="note-amount" id="note-amount">100.000 đ</div>
@@ -258,9 +268,17 @@
           </div>
 
           <div class="env-flap"></div>
+
+          <!-- Tia sáng xé niêm & dấu sáp vàng bật tung -->
+          <div class="tear-beam" aria-hidden="true"></div>
+          <div class="wax-seal" aria-hidden="true">
+            <span class="wax-seal-text">MỞ</span>
+            <span class="wax-shockwave"></span>
+          </div>
         </div>
       </div>
 
+      <p class="reveal-status" id="reveal-status" hidden>Đang khai mở phong bao...</p>
       <blockquote class="reveal-wish" id="reveal-wish"></blockquote>
       <p class="reveal-meta" id="reveal-meta"></p>
 

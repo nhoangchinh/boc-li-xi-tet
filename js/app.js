@@ -91,6 +91,7 @@
     return {
       config,
       muted: false,
+      musicEnabled: true,
       slots: buildSlots(config),
       history: [],
       turnCounter: 0,
@@ -178,6 +179,8 @@
     countdownText: document.getElementById('countdown-text'),
     eventTitle: document.getElementById('event-title'),
     playerName: document.getElementById('player-name'),
+    btnMusic: document.getElementById('btn-music'),
+    musicLabel: document.getElementById('music-label'),
     btnSound: document.getElementById('btn-sound'),
     btnOpenHistory: document.getElementById('btn-open-history'),
     historyBadge: document.getElementById('history-badge'),
@@ -211,6 +214,7 @@
     noteAmount: document.getElementById('note-amount'),
     noteSub: document.getElementById('note-sub'),
     envFrontPhrase: document.getElementById('env-front-phrase'),
+    revealStatus: document.getElementById('reveal-status'),
     revealWish: document.getElementById('reveal-wish'),
     revealMeta: document.getElementById('reveal-meta'),
     btnDownloadCard: document.getElementById('btn-download-card'),
@@ -252,11 +256,11 @@
     const now = new Date();
     const tetDate = new Date(TET_2027_ISO);
     const diffMs = tetDate.getTime() - now.getTime();
-    const isNarrow = window.innerWidth <= 500;
+    const isNarrow = window.innerWidth <= 540;
     if (diffMs > 0) {
       const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
       els.countdownText.textContent = isNarrow
-        ? `Còn ${days} ngày đến Tết`
+        ? `Còn ${days} ngày đến Tết Đinh Mùi (06/02/2027)`
         : `Còn ${days} ngày đến Mùng 1 Tết Đinh Mùi (06/02/2027)`;
     } else if (diffMs > -4 * 86400000) {
       els.countdownText.textContent = isNarrow
@@ -298,14 +302,27 @@
     return weighted[randomInt(weighted.length)];
   }
 
+  function renderAudioButtons() {
+    window.LiXiAudio.setMuted(Boolean(state.muted));
+    if (typeof state.musicEnabled === 'boolean') {
+      window.LiXiAudio.setMusicEnabledFlag(state.musicEnabled);
+    }
+    const isPlaying = window.LiXiAudio.isMusicPlaying() && !state.muted;
+    els.btnSound.classList.toggle('is-muted', Boolean(state.muted));
+    els.btnSound.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
+    els.btnSound.setAttribute('aria-label', state.muted ? 'Bật âm thanh' : 'Tắt âm thanh');
+
+    els.btnMusic.classList.toggle('is-playing', isPlaying);
+    els.btnMusic.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
+    els.btnMusic.setAttribute('aria-label', isPlaying ? 'Tắt nhạc xuân' : 'Bật nhạc xuân');
+    els.musicLabel.textContent = isPlaying ? 'Đang phát' : 'Nhạc xuân';
+  }
+
   // === Render chính ===
   function renderHeaderAndMeta() {
     els.eventTitle.textContent = state.config.title || 'Bốc Lì Xì Khai Xuân';
     document.title = `${state.config.title || 'Bốc Lì Xì Khai Xuân'} — Tết Đinh Mùi 2027`;
-    els.btnSound.classList.toggle('is-muted', Boolean(state.muted));
-    els.btnSound.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
-    els.btnSound.setAttribute('aria-label', state.muted ? 'Bật âm thanh' : 'Tắt âm thanh');
-    window.LiXiAudio.setMuted(Boolean(state.muted));
+    renderAudioButtons();
 
     const totalSlots = state.slots.length;
     const remainingSlots = state.slots.filter((s) => !s.opened).length;
@@ -516,12 +533,63 @@
     showRevealModal(entry, false);
   }
 
+  let revealTimers = [];
+  let countAnimId = null;
+
+  function clearRevealSequence() {
+    revealTimers.forEach((t) => clearTimeout(t));
+    revealTimers = [];
+    if (countAnimId) {
+      cancelAnimationFrame(countAnimId);
+      countAnimId = null;
+    }
+  }
+
+  function animateMoneyRoll(targetAmount, isJackpot) {
+    if (!targetAmount || targetAmount <= 0) {
+      els.revealDialog.classList.add('is-locked');
+      return;
+    }
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      els.noteAmount.textContent = formatVND(targetAmount);
+      return;
+    }
+    const duration = isJackpot ? 920 : 620;
+    const start = performance.now();
+    let lastTickStep = -1;
+
+    function frame(now) {
+      const p = Math.min(1, (now - start) / duration);
+      // Ease-out cubic cho cảm giác chậm dần đầy hồi hộp
+      const eased = 1 - Math.pow(1 - p, 3);
+      const current = p >= 1 ? targetAmount : Math.round((targetAmount * eased) / 1000) * 1000;
+      els.noteAmount.textContent = formatVND(current);
+
+      const tickStep = Math.floor(p * 8);
+      if (tickStep > lastTickStep && p < 1) {
+        lastTickStep = tickStep;
+        window.LiXiAudio.playCountTick(p);
+      }
+
+      if (p < 1) {
+        countAnimId = requestAnimationFrame(frame);
+      } else {
+        countAnimId = null;
+        els.revealDialog.classList.add('is-locked');
+      }
+    }
+    countAnimId = requestAnimationFrame(frame);
+  }
+
   function showRevealModal(entry, isReplay) {
+    clearRevealSequence();
     activeEntry = entry;
     const style = getNoteStyle(entry.amount, entry.isSpecial);
     const displayVal = entry.amount > 0 ? formatVND(entry.amount) : entry.label;
     const isJackpot = entry.isSpecial || entry.amount >= 500000;
     const isMedium = entry.amount >= 100000 && !isJackpot;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     els.revealKicker.textContent = isJackpot
       ? 'Đại Lộc Khai Xuân'
@@ -531,7 +599,7 @@
     els.revealHeading.textContent = `Chúc mừng ${entry.playerName}!`;
     els.envFrontPhrase.textContent = entry.phrase;
     els.noteBadge.textContent = style.badge;
-    els.noteAmount.textContent = displayVal;
+    els.noteAmount.textContent = !isReplay && !reduced && entry.amount > 0 ? formatVND(0) : displayVal;
     els.noteAmount.classList.toggle('is-long', displayVal.length > 13);
     els.noteSub.textContent = `${entry.phrase} · BAO #${String(entry.slotNumber).padStart(2, '0')}`;
     els.revealWish.textContent = `“${entry.wish}”`;
@@ -542,29 +610,54 @@
     els.fortuneNote.style.setProperty('--note-accent', style.accent);
     els.fortuneNote.style.setProperty('--note-border', style.border);
 
-    els.revealDialog.classList.remove('is-revealed', 'is-jackpot');
+    els.revealDialog.classList.remove('is-shaking', 'is-seal-breaking', 'is-revealed', 'is-locked', 'is-jackpot');
     if (isJackpot) els.revealDialog.classList.add('is-jackpot');
 
     if (!els.revealDialog.open) {
       els.revealDialog.showModal();
     }
 
-    if (!isReplay) {
-      window.LiXiAudio.playEnvelopeOpen();
-      const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 10 : 180;
+    if (isReplay || reduced) {
+      els.revealStatus.hidden = true;
+      els.noteAmount.textContent = displayVal;
+      requestAnimationFrame(() => {
+        els.revealDialog.classList.add('is-revealed');
+        if (isReplay && !reduced) {
+          window.LiXiEffects.launchSealBurst();
+        }
+      });
+      return;
+    }
+
+    // Màn mở bao 3 bước đầy kịch tính: (1) Rung lắc → (2) Bật niêm & tia sáng → (3) Mở nắp, xoay hào quang, nhảy tiền & pháo hoa
+    els.revealStatus.hidden = false;
+    els.revealStatus.textContent = 'Đang khai mở phong bao...';
+    els.revealDialog.classList.add('is-shaking');
+    window.LiXiAudio.playEnvelopeShake();
+
+    revealTimers.push(
       setTimeout(() => {
+        els.revealDialog.classList.remove('is-shaking');
+        els.revealDialog.classList.add('is-seal-breaking');
+        els.revealStatus.textContent = 'Niêm sáp bật mở!';
+        window.LiXiAudio.playSealBreak();
+        window.LiXiEffects.launchSealBurst();
+      }, 450)
+    );
+
+    revealTimers.push(
+      setTimeout(() => {
+        els.revealStatus.hidden = true;
         els.revealDialog.classList.add('is-revealed');
         window.LiXiAudio.playReveal(isJackpot ? 'jackpot' : isMedium ? 'medium' : 'normal');
         window.LiXiEffects.launchConfetti(isJackpot ? 'jackpot' : isMedium ? 'medium' : 'normal');
-      }, delay);
-    } else {
-      requestAnimationFrame(() => {
-        els.revealDialog.classList.add('is-revealed');
-      });
-    }
+        animateMoneyRoll(entry.amount, isJackpot);
+      }, 720)
+    );
   }
 
   function closeRevealModal() {
+    clearRevealSequence();
     if (els.revealDialog.open) {
       els.revealDialog.close();
     }
@@ -861,10 +954,35 @@
 
   // === Gắn sự kiện ===
   function bindEvents() {
+    // Tự mở khóa âm thanh & phát Nhạc Xuân nhẹ nhàng ngay ở cú chạm đầu tiên (nếu người dùng chưa tắt)
+    const firstGestureUnlock = (ev) => {
+      if (ev.target && ev.target.closest && (ev.target.closest('#btn-sound') || ev.target.closest('#btn-music'))) {
+        return;
+      }
+      window.LiXiAudio.unlockAndMaybeStartMusic();
+      renderAudioButtons();
+    };
+    document.addEventListener('pointerdown', firstGestureUnlock, { once: true });
+
+    els.btnMusic.addEventListener('click', () => {
+      const nowPlaying = window.LiXiAudio.toggleMusic();
+      state.musicEnabled = nowPlaying;
+      if (nowPlaying && state.muted) {
+        state.muted = false;
+      }
+      saveState();
+      renderAudioButtons();
+      showToast(nowPlaying ? 'Đang phát giai điệu Nhạc Xuân' : 'Đã tắt nhạc nền');
+    });
+
     els.btnSound.addEventListener('click', () => {
       state.muted = !state.muted;
+      window.LiXiAudio.setMuted(state.muted);
+      if (!state.muted && state.musicEnabled !== false) {
+        window.LiXiAudio.startMusic();
+      }
       saveState();
-      renderHeaderAndMeta();
+      renderAudioButtons();
       if (!state.muted) window.LiXiAudio.playTick(2);
     });
 
@@ -878,9 +996,13 @@
 
     els.envelopeGrid.addEventListener('click', (e) => {
       const btn = e.target.closest('.env-card');
-      if (!btn) return;
+      if (!btn || isSweeping) return;
       const idx = Number(btn.getAttribute('data-slot-idx'));
-      openSlot(idx, btn);
+      btn.classList.add('is-picked-pop');
+      setTimeout(() => {
+        btn.classList.remove('is-picked-pop');
+        openSlot(idx, btn);
+      }, 95);
     });
 
     els.historyTbody.addEventListener('click', (e) => {

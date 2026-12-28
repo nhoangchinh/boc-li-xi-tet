@@ -954,15 +954,21 @@
 
   // === Gắn sự kiện ===
   function bindEvents() {
-    // Tự mở khóa âm thanh & phát Nhạc Xuân nhẹ nhàng ngay ở cú chạm đầu tiên (nếu người dùng chưa tắt)
-    const firstGestureUnlock = (ev) => {
+    window.LiXiAudio.onStateChange(renderAudioButtons);
+
+    // Mở khóa âm thanh iOS Safari / Android Chrome / Zalo WebView — gắn lặp lại cho tới khi AudioContext thực sự "running"
+    const gestureUnlock = (ev) => {
       if (ev.target && ev.target.closest && (ev.target.closest('#btn-sound') || ev.target.closest('#btn-music'))) {
         return;
       }
-      window.LiXiAudio.unlockAndMaybeStartMusic();
-      renderAudioButtons();
+      if (!state.muted) {
+        window.LiXiAudio.unlockAndMaybeStartMusic();
+        renderAudioButtons();
+      }
     };
-    document.addEventListener('pointerdown', firstGestureUnlock, { once: true });
+    ['touchstart', 'touchend', 'click'].forEach((evtName) => {
+      document.addEventListener(evtName, gestureUnlock, { passive: true });
+    });
 
     els.btnMusic.addEventListener('click', () => {
       const nowPlaying = window.LiXiAudio.toggleMusic();
@@ -997,6 +1003,9 @@
     els.envelopeGrid.addEventListener('click', (e) => {
       const btn = e.target.closest('.env-card');
       if (!btn || isSweeping) return;
+      if (!state.muted) {
+        window.LiXiAudio.unlockSync();
+      }
       const idx = Number(btn.getAttribute('data-slot-idx'));
       btn.classList.add('is-picked-pop');
       setTimeout(() => {

@@ -303,10 +303,6 @@
   }
 
   function renderAudioButtons() {
-    window.LiXiAudio.setMuted(Boolean(state.muted));
-    if (typeof state.musicEnabled === 'boolean') {
-      window.LiXiAudio.setMusicEnabledFlag(state.musicEnabled);
-    }
     const isPlaying = window.LiXiAudio.isMusicPlaying() && !state.muted;
     els.btnSound.classList.toggle('is-muted', Boolean(state.muted));
     els.btnSound.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
@@ -954,6 +950,10 @@
 
   // === Gắn sự kiện ===
   function bindEvents() {
+    window.LiXiAudio.setMuted(Boolean(state.muted));
+    if (typeof state.musicEnabled === 'boolean') {
+      window.LiXiAudio.setMusicEnabledFlag(state.musicEnabled);
+    }
     window.LiXiAudio.onStateChange(renderAudioButtons);
 
     // Mở khóa âm thanh iOS Safari / Android Chrome / Zalo WebView — gắn lặp lại cho tới khi AudioContext thực sự "running"
